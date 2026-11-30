@@ -124,7 +124,7 @@ export async function run(ctx) {
   const {
     page, context, params,
     log, screenshot, progress, checkpoint, signal,
-    dataDir, instanceId, instanceDir,
+    dataDir, instanceId, instanceName, instanceDir,
     kit, loadDep,
   } = ctx;
 }
@@ -142,6 +142,7 @@ export async function run(ctx) {
 | `signal` | `{aborted:boolean}` | 不是 AbortSignal，不要直接传给 fetch |
 | `dataDir` | 本次运行共享目录 | 多实例固定文件名可能冲突 |
 | `instanceId` | 当前实例 ID | 可用于文件名和实例级去重 |
+| `instanceName` | 当前实例名称 | 界面里给实例起的名字；账号类脚本可把它当作账号标识 |
 | `instanceDir` | 当前实例专属目录 | **多实例产物推荐目录** |
 | `kit` | 全部通用能力 | 见 kit-reference.md / kit-web.md |
 | `loadDep(name)` | 加载内置依赖 | 例如 `await loadDep('exceljs')`，不要假设任意 npm 包都存在 |
