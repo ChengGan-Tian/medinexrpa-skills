@@ -109,3 +109,35 @@ node tools/test-mock-delete-by-author.mjs
 ```
 
 按修改范围运行。所有报告中的“PASS”必须来自实际工具结果。源码通过测试不代表已经部署；部署、覆盖安装和真实业务验证分别报告。
+
+## 8. 脚本回归（本地 mock，不碰真实业务）
+
+不依赖真实接口的验证方式：
+
+```bash
+# 终端 1：本地假接口
+node tools/mock/<site>-api.mjs            # 正常数据
+node tools/mock/<site>-api.mjs empty      # 无数据
+node tools/mock/<site>-api.mjs limit      # 达上限
+node tools/mock/<site>-api.mjs <case> 9000  # 指定端口
+```
+
+```text
+终端 2：用 baseUrl=http://127.0.0.1:8899 + dryRun 跑脚本（MCP 或 GUI）
+```
+
+判定标准——每个必需项都要有一行带**真实值**的日志，不是"点了就算"：
+
+```text
+主体   出现「上传成功」/「媒体已就绪」/「上传进度结束」之一（按站点实际信号取）
+字段   每个下拉/选项各有一行「字段：值」
+附件   每个附件各有一行「已生效：…」/「已上传：…」
+```
+
+改了 `tools/mcp` 或 `kit` 之后必须重启服务才生效：
+
+```bash
+npm run restart:mcp
+```
+
+执行后当前会话会断开，重新打开 OpenCode 即可。

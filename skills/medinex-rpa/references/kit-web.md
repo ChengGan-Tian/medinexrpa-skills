@@ -55,7 +55,7 @@ const response = await pending;
 
 ## 3. 元素操作
 
-除已有的 `click / fill / fillSecret / select / choose / upload` 外，还提供：
+除已有的 `click / fill / fillSecret / select / choose / upload / uploadByTrigger` 外，还提供：
 
 | API | 用途 |
 |---|---|
@@ -198,3 +198,25 @@ const file = await kit.handleDownload({ trigger: '#export', directory: dataDir }
 - 自定义 `onDialog(dialog)` 抛错时不会再被静默吞掉。
 
 这些 API 只处理 Web 事件，不处理 Windows 原生窗口；Windows 自动化属于后续独立适配器。
+
+## 9. 步骤事件、断言与证据
+
+`kit.step` 除了写日志，还会发结构化事件；`kit.assert` / `kit.evidence` 记录"凭什么算成功"。
+
+```js
+await kit.step('选分类', async () => {
+  await selectOption(...);
+  kit.evidence('分类读回值', applied);
+  kit.assert(applied === '音乐', '分类没有生效', applied);
+});
+```
+
+```text
+step:start   { stepId, label, parent, ts }
+step:end     { stepId, label, status: success|failed|cancelled, durationMs, error?, ts }
+assert       { stepId, ok, message, evidence, ts }
+evidence     { stepId, label, value | path, ts }
+```
+
+落盘：`<runDir>/<instanceId>/steps.jsonl`。文本日志不变，老脚本零改动。
+读取：MCP `run_steps`，或直接读 jsonl。

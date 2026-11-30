@@ -26,6 +26,8 @@ MedinexRPA 浏览器版是一个 Electron + Playwright 的桌面 RPA 应用。
 | 要做什么 | 读 |
 |---|---|
 | 写/改脚本、查参数和上下文 | `references/script-guide.md` |
+| **从 0 写一个新脚本的完整流程（9 步 + 时间预算）** | `references/new-script-playbook.md` |
+| **写脚本前的硬规矩（防止"看起来跑通"）** | `references/verification-first.md` |
 | 查 kit 能力 | `references/kit-reference.md` |
 | 查 Web kit（新页面、下载、请求） | `references/kit-web.md` |
 | 确认真实业务副作用边界 | `references/safety.md` |
@@ -35,17 +37,34 @@ MedinexRPA 浏览器版是一个 Electron + Playwright 的桌面 RPA 应用。
 
 文档是 API 的主要事实来源；只有文档解释不了实际行为时才读源码，不要靠记忆猜参数。
 
+## 写脚本的硬规矩
+
+脚本最容易出的问题不是 API 用错，而是**把没做成的事记成做成了**。动手前先过这七条，
+细节和结构级反例见 `references/verification-first.md`：
+
+```text
+1. 状态只看 DOM 属性/class/文本、接口响应、URL；截图只留证
+2. 禁止 `值 || 期望值` 式日志；每个"成功"日志前必须有一次读取
+3. 必需项拿不到证据就 throw，不降级成 warn
+4. 选择器必须对着 dump 出来的真实 DOM 写，不靠记忆和猜测
+5. 等待条件要能说出"等哪个元素/哪个值变成什么样"；不用固定长延迟、不用 networkidle
+6. 一次只改一处；不可靠的步骤先单独跑通，再并入主流程
+7. 日志没新行不等于卡死；停实例是最后手段，停之前先读完 log 和截图
+```
+
 ## 工作流
 
 ### 新建脚本
 
+完整流程（9 步、每步产出物、时间预算）见 `references/new-script-playbook.md`。概要：
+
 1. 明确输入、前置页面、完成条件、失败条件、是否有真实副作用；缺业务规则时先问。
-2. 用 `node tools/new-script.mjs <file.js> "<名称>"` 生成骨架，或复制 `assets/script-template.js`。
-3. 用户参数保持最少；站点常量和选择器集中在文件顶部 `CONFIG`。
-4. 先写前置安全检查（URL、账号、筛选、最大数量），再写业务循环。
-5. 每轮 `checkpoint()`，关键阶段 `kit.step()`；等待用条件，不用固定长延迟。
-6. 多实例产物写 `instanceDir`；返回小型 JSON 摘要。
-7. 加模拟/HAR 回归，执行语法检查和相关测试。
+2. 复制 `assets/script-template.js`（84 行骨架，只有 TODO），完整示例见 `assets/example-list.js`。
+3. **先读页面再写选择器**：用 `query` / `evaluate` / `dom_dump` 把每一步的选择器、开合方式、完成信号记成表，不靠记忆猜。
+4. 站点事实写进 `PROFILE`（下拉怎么开、选项在哪、值怎么读、禁用怎么判、完成信号）；业务函数只调驱动和 `SEL`，不出现 DOM 选择器。
+5. 最难的三步（上传、下拉、弹框）先写单步探针跑通，再并进主流程。
+6. 每步用 `kit.step` 包住，每个"成功"都要有一次读取作为证据（`kit.assert` / `kit.evidence`），读不到就 `throw`。
+7. 加 mock/dryRun 回归；至少两种数据形态各跑一次；用 `run_steps` 验收断言和证据。
 
 ### 修改现有脚本
 
@@ -80,14 +99,15 @@ MedinexRPA 0.2.40+ 自带 MCP，设置 → AI 接入 里可以生成客户端配
 | 打开页面 | `open_url` |
 | 看结构 | `dom_dump`（tree / html / aria） |
 | 找可操作元素 | `snapshot`（返回 ref） |
-| 操作页面 | `click` / `fill` / `press_key` |
+| 操作页面 | `click` / `fill` / `press_key` / `upload_file` |
+| 单步验证 | `evaluate`（页面执行 JS）/ `query`（查元素属性） |
 | 看脚本文档 | `script_guide`（web / kit / script / all） |
 | 写脚本 | `validate_script` / `write_script` |
 | 跑脚本 | `run_script` / `run_status` / `run_log` / `stop_run` |
 
 权限分三档：`read`、`act`、`script`。写脚本和跑脚本必须开启 `script`。
 
-先确认可用：设置 → AI 接入 → 测试连接，成功会返回 20 个工具。工具细节、错误码和数据同步见 `references/mcp.md`。
+先确认可用：设置 → AI 接入 → 测试连接，成功会返回 24 个工具。工具细节、错误码和数据同步见 `references/mcp.md`。
 
 注意：
 
@@ -169,6 +189,8 @@ err.cancelled 是用户停止，不是失败
 实例分 local / extension：extension 接管用户当前标签页，同一时间只能接管一个
 不在脚本里启动新浏览器，不操作其他实例 profile
 不在 kit 中写站点 URL、业务成功码或专属选择器
+kit 只放机制且参数注入：把这段代码贴到完全不同的站点、改参数就能用，才收；
+  改一行代码才能用 → 留在脚本适配段（未来站点目录）
 不记录密码、Cookie、Token、完整 Webhook 或不必要的响应体
 ```
 
@@ -217,6 +239,9 @@ err.cancelled === true       用户停止，不是失败
 | 重复提交 | 非幂等操作被重试 | 停止重试，改为结果核实和去重 |
 | 多实例文件互相覆盖 | 写 `dataDir` 固定文件名 | 写 `instanceDir` |
 | 把 DOM 点击当成功 | 只验证了动作，没有验证业务结果 | 用空状态、响应或业务字段判定 |
+| 日志说成功但页面没变 | 日志里写了 `读到的值 \|\| 期望值` | 改成读不到就 throw，日志只打真实值 |
+| 等按钮可点但点早了 | 用 `isEnabled()` 判断，组件库里禁用常是 class | 读 class（如 `is-disabled`）或业务字段 |
+| 下拉选不中 | 选项在组件内部 / 名字在另一列 / input 是 readonly | 先 dump 该区域 DOM，按真实结构定位 |
 | 用户停止被报成失败 | 没区分 `err.cancelled` | 取消不算失败，不发失败告警 |
 | 部署后没生效 | 只改了源码没部署 | 确认部署目标和指纹，重新部署 |
 

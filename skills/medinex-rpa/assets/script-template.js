@@ -1,13 +1,27 @@
-// 浏览器版 MedinexRPA 脚本模板
-// 复制后修改 CONFIG、meta 和业务动作。
+// 三段式骨架。把 TODO 换成业务，其余保持不动。
+//
+//   1. 配置     CONFIG / SEL / meta
+//   2. 站点适配 PROFILE（只放站点事实）+ 用到的驱动
+//   3. 业务     run()
+//
+// 完整示例见 assets/example-list.js（搜索 + 分页 + 断言）。
+//
+// 硬规矩：
+//   · 业务层不出现 DOM 选择器，只用 SEL 和驱动
+//   · 每个"成功"必须有一次读取作为证据，读不到就 throw
+//   · 可选项失败 warn 跳过，必需项失败 throw
+
+/* ══════════════ 1. 配置 ══════════════ */
+
 const CONFIG = {
   readySelector: '#ready',
-  searchInput: { placeholder: '请输入关键词' },
-  searchButton: { role: 'button', name: '查询' },
-  rowSelector: '.result-row',
-  emptySelector: '.empty',
-  nextButtonName: '下一页',
-  maxPages: 3,
+  timeoutMs: 30_000,
+};
+
+/** 元素库：只回答"在哪" */
+const SEL = {
+  ready: '#ready',
+  submit: 'button:has-text("提交")',
 };
 
 export const meta = {
@@ -15,9 +29,7 @@ export const meta = {
   description: '说明用途、前置条件和结果',
   useCurrentPage: true,
   params: [
-    { key: 'keyword', label: '关键词', type: 'text', default: '', required: true },
-    { key: 'maxItems', label: '最多处理', type: 'number', default: 20 },
-    { key: 'dryRun', label: '只预览', type: 'checkbox', default: false },
+    { key: 'dryRun', label: '只预览（不提交）', type: 'checkbox', default: false },
   ],
   metrics: [
     { key: 'done', label: '完成', tone: 'ok', primary: true },
@@ -25,93 +37,48 @@ export const meta = {
   ],
 };
 
-export async function run(ctx) {
-  const {
-    page,
-    params,
-    kit,
-    log,
-    screenshot,
-    progress,
-    checkpoint,
-    instanceDir,
-  } = ctx;
+/* ══════════════ 2. 站点适配 ══════════════ */
 
-  const keyword = String(params.keyword || '').trim();
-  if (!keyword) throw new Error('关键词不能为空');
-  if (!page.url().includes('/search')) throw new Error('请先进入搜索页');
+/** 站点事实：站点改版只改这里。字段按实际用到的加，不要预先堆。 */
+const PROFILE = {
+  button: { disabledClass: 'is-disabled' },
+  dialog: { visible: '.dialog:visible' },   // 换成实际组件库的弹框选择器
+  signals: { success: /成功/, failed: /失败/ },
+};
 
-  const maxItems = Math.max(1, Number(params.maxItems) || 20);
+// 需要时从这里加驱动（下拉 / 弹框 / 上传 / 按钮状态），
+// 可复制的实现见 assets/example-list.js 或已上线脚本的「站点适配」段。
+
+/* ══════════════ 3. 业务 ══════════════ */
+
+export async function run({ page, params, kit, log, screenshot, progress, checkpoint }) {
+  if (!page.url().includes('/required-page')) throw new Error('请先进入指定页面');
   const dryRun = Boolean(params.dryRun);
-  const summary = { done: 0, failed: 0, pages: 0 };
 
-  await kit.step('搜索', async () => {
-    await kit.waitElement(CONFIG.readySelector);
-    await kit.fill(CONFIG.searchInput, keyword);
-    await kit.click(CONFIG.searchButton);
-    await kit.waitForListReady({
-      rowSelector: CONFIG.rowSelector,
-      emptySelector: CONFIG.emptySelector,
-    });
+  let done = 0;
+  let failed = 0;
+
+  await kit.step('准备', async () => {
+    await kit.waitElement(CONFIG.readySelector, { timeout: CONFIG.timeoutMs });
   });
 
-  for (let pageIndex = 0; pageIndex < CONFIG.maxPages; pageIndex += 1) {
-    await checkpoint();
-
-    const rows = page.locator(CONFIG.rowSelector);
-    const count = await rows.count();
-    if (!count) {
-      log(`第 ${pageIndex + 1} 页没有结果，停止`, 'warn');
-      break;
-    }
-
-    const limit = Math.min(count, maxItems - summary.done - summary.failed);
-    for (let i = 0; i < limit; i += 1) {
-      await checkpoint();
-      const row = rows.nth(i);
-      const title = (await row.innerText().catch(() => '')).trim().slice(0, 60);
-
-      if (dryRun) {
-        log(`预览 ${pageIndex + 1}-${i + 1}：${title}`);
-        continue;
-      }
-
-      try {
-        await kit.step(`处理 ${title || `${pageIndex + 1}-${i + 1}`}`, async () => {
-          await kit.click(row);
-          await kit.waitStable(() => page.locator(CONFIG.rowSelector).count());
-          // TODO: 业务动作
-        });
-        summary.done += 1;
-      } catch (err) {
-        summary.failed += 1;
-        await screenshot(`失败_${pageIndex + 1}_${i + 1}`).catch(() => {});
-        log(
-          `失败：${title}（${String(err?.message || err).split('\n')[0]}）`,
-          'warn',
-        );
-      }
-      progress({ ...summary });
-    }
-
-    if (summary.done + summary.failed >= maxItems) break;
-    if (dryRun) break;
-
-    const next = page.getByRole('button', { name: CONFIG.nextButtonName });
-    if (!(await next.count()) || !(await next.first().isEnabled().catch(() => false))) {
-      log('没有下一页，停止', 'info');
-      break;
-    }
-
-    await next.first().click();
-    // TODO: 如果旧行还在，等待列表内容变化，而不是只等 ready。
-    await kit.waitForListReady({
-      rowSelector: CONFIG.rowSelector,
-      emptySelector: CONFIG.emptySelector,
+  // TODO: 取数据 / 循环
+  await checkpoint();
+  try {
+    await kit.step('执行一次业务', async () => {
+      // TODO: 动作
+      // TODO: 断言 —— 读回结果，拿不到证据就 throw
+      // const applied = await readSomething(page);
+      // if (!applied) throw new Error('结果没有生效');
+      if (dryRun) log('预览：不提交', 'warn');
     });
-    summary.pages += 1;
-    progress({ ...summary });
+    done += 1;
+  } catch (err) {
+    failed += 1;
+    await screenshot('失败').catch(() => {});
+    log(`失败：${String(err?.message || err).split('\n')[0]}`, 'error');
   }
 
-  return { keyword, ...summary, instanceDir };
+  progress({ done, failed });
+  return { done, failed, dryRun };
 }

@@ -6,7 +6,7 @@ MedinexRPA 0.2.40+ 自带 MCP，入口在「设置 → AI 接入」。客户端�
 
 ```text
 设置 → AI 接入 → 测试连接
-  成功：显示 20 个工具
+  成功：显示 24 个工具
   失败：看提示（server 不存在 / 进程退出 / 权限）
 ```
 
@@ -40,11 +40,14 @@ script  写脚本、跑脚本、停脚本
 | 结构 | `dom_dump` | `tree` / `html` / `aria`，可用 selector 缩小范围 |
 | 元素 | `snapshot` | 可见交互元素 + `ref` + `snapshotId` |
 | 动作 | `click` / `fill` / `press_key` | ref 或 Playwright selector |
+| 上传 | `upload_file` | `selector` 指向 input，或 `trigger` 先点按钮再抓它创建的 input |
+| 验证 | `evaluate` / `query` | 页面执行函数体 / 按 CSS 查元素属性，用来单步验证 |
 | 截图 | `screenshot` | PNG，可存文件 |
 | 文档 | `script_guide` | web / kit / script / all |
 | 脚本 | `list_scripts` / `read_script` | 读现有脚本 |
 | 脚本 | `validate_script` / `write_script` | 先校验再写；默认不覆盖 |
 | 运行 | `run_script` / `run_status` / `run_log` / `stop_run` | 运行与失败现场 |
+| 运行 | `run_steps` | 步骤事件：step / assert / evidence |
 
 ## 推荐顺序
 
