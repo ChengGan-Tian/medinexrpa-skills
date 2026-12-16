@@ -52,16 +52,17 @@ AI CLI    读取界面、验证 selector、点击、滑动、输入、等待
 
 ## 通过 MCP 操作（推荐）
 
-手机版自带 MCP（18 个工具），客户端里服务名是 `medinexrpa`。
+手机版自带 MCP（21 个工具），客户端里服务名是 `medinexrpa`。
 
 | 类别 | 工具 |
 |---|---|
+| 文档 | `script_guide`（core / script / mcp / all） |
 | 设备 | `list_devices` / `device_status` / `screenshot` |
 | 界面 | `ui_dump` / `ui_find` / `wait_for` |
 | 操作 | `tap` / `swipe` / `type_text` / `press_key` / `app_action` |
-| 脚本 | `list_scripts` / `read_script` / `run_script` / `run_status` / `run_log` / `list_runs` / `stop_run` |
+| 脚本 | `list_scripts` / `read_script` / `validate_script` / `write_script` / `run_script` / `run_status` / `run_log` / `list_runs` / `stop_run` |
 
-权限：`read` / `gesture` / `script`，跑脚本需要 `script`。
+权限：`read` / `gesture` / `script`，写脚本和跑脚本需要 `script`。
 
 注意：
 
