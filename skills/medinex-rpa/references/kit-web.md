@@ -57,20 +57,33 @@ const response = await pending;
 
 除已有的 `click / fill / fillSecret / select / choose / upload / uploadByTrigger` 外，还提供：
 
+上传的两种用法：
+
+```js
+await kit.upload('input[type=file]', file);                    // input 已经在 DOM 里
+await kit.uploadByTrigger('button:has-text("上传")', file);    // 点按钮才创建 input
+```
+
+`uploadByTrigger` 不依赖 filechooser 事件（扩展接管浏览器时收不到），做法是：埋钩子记住页面创建的
+input → 点击触发 → 用 CDP 按路径塞文件 → 回读 `files.length` 确认真进去了。
+
 | API | 用途 |
 |---|---|
 | `hover(target)` | 鼠标悬停 |
 | `dragTo(source, destination)` | 拖拽元素 |
 | `check(target)` / `uncheck(target)` | 设置并校验复选状态 |
 | `type(target, text, {click, delay, timeout})` | 聚焦/点击目标后逐字键盘输入；支持 input 与 contenteditable |
-| `press(key, {target, delay, timeout})` | 发送单个按键；`target` 省略时作用于当前焦点 |
-| `wheel(target, {deltaX, deltaY, steps, intervalMs})` | 在目标元素中心发送鼠标滚轮，适合虚拟列表/内部滚动容器 |
+| `press(key, {target, delay, timeout})` | 发送单个按键；`target` 省略时作用于当前焦点 || `wheel(target, {deltaX, deltaY, steps, intervalMs})` | 在目标元素中心发送鼠标滚轮，适合虚拟列表/内部滚动容器 |
 | `getAttribute(target, name)` | 读属性 |
 | `setAttribute(target, name, value)` | 设置属性 |
 | `getElementInfo(target)` | 标签、文本、值、属性、可见性和位置 |
 | `getOptions(target)` | 读取原生 select 的全部选项 |
 | `related(target, {relation, selector})` | parent / children / next / previous / descendant |
 | `scrollIntoView(target)` | 滚动到元素 |
+| `selectFromMenu({trigger, menu, option, target, readback})` | 自定义下拉：打开菜单→等选项→按文本选→可选读回校验 |
+| `watchTexts(selector, {max, intervalMs})` | 监听短暂出现的 toast/提示文案；返回 `{texts, stop, clear}` |
+
+`selectFromMenu` 适合 ElementUI / AntD 等非原生下拉，选择器由调用方传入；`watchTexts` 在触发动作前注册，`stop()` 返回期间捕获到的文本列表（按出现顺序、去重同节点）。
 
 `getElementInfo().visible` 使用布局盒判断，元素自身不隐藏但祖先 `display:none` 时同样返回 false。
 
@@ -92,6 +105,16 @@ const response = await pending;
 | `scrollPage({to: {x, y}})` | 滚动到指定位置 |
 | `getScrollPosition()` | 当前和最大滚动位置 |
 | `evaluate(fn, arg)` | 在当前页面执行 JavaScript |
+| `pageFetch(url, options)` | 在页面上下文内发起同源 fetch（带浏览器 Cookie），返回 `{ok,status,statusText,url,headers,data}` |
+
+`pageFetch` 适合用浏览器登录态批量抓取接口或 HTML，不需要逐个页面导航；跨域请求仍受浏览器 CORS 限制：
+
+```js
+const res = await kit.pageFetch('https://example.com/article/123', { responseType: 'text', timeoutMs: 15000 });
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+const html = res.data;
+// 也可以 responseType: 'json' 直接拿对象，或 'base64' 拿二进制
+```
 
 kit 与创建它的 Page 绑定。操作新标签页时派生一个 kit，日志、停止信号和截图目录保持一致：
 
@@ -201,15 +224,17 @@ const file = await kit.handleDownload({ trigger: '#export', directory: dataDir }
 
 ## 9. 步骤事件、断言与证据
 
-`kit.step` 除了写日志，还会发结构化事件；`kit.assert` / `kit.evidence` 记录"凭什么算成功"。
+`kit.step` 除了写日志，还会发结构化事件；`kit.assert` / `kit.evidence` 用来把"凭什么算成功"记录下来。
 
 ```js
 await kit.step('选分类', async () => {
   await selectOption(...);
-  kit.evidence('分类读回值', applied);
-  kit.assert(applied === '音乐', '分类没有生效', applied);
+  kit.evidence('分类读回值', applied);          // 只进事件，不刷日志
+  kit.assert(applied === '音乐', '分类没有生效', applied); // 失败抛错 + 记 assert
 });
 ```
+
+事件类型：
 
 ```text
 step:start   { stepId, label, parent, ts }
@@ -218,5 +243,7 @@ assert       { stepId, ok, message, evidence, ts }
 evidence     { stepId, label, value | path, ts }
 ```
 
-落盘：`<runDir>/<instanceId>/steps.jsonl`。文本日志不变，老脚本零改动。
-读取：MCP `run_steps`，或直接读 jsonl。
+落盘位置：`<runDir>/<instanceId>/steps.jsonl`（每个实例一份）。文本日志保持原样，老脚本不用改；
+没用 `kit.step` 的流程不会产生事件。
+
+读取：MCP 的 `run_steps`（按 runId / taskId），或直接读 jsonl。

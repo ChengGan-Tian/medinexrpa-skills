@@ -151,14 +151,29 @@ await kit.step('打开搜索页', async () => {
 | `kit.launch` / `forceStop` / `currentApp` | 透传 device |
 | `kit.text(selector)` / `texts(selector)` | 读文本 |
 | `kit.scrollTo(selector)` | 滚动查找 |
+| `kit.scrollAndSettle(direction, { probe, read, ... })` | 滑一屏并等列表停稳；返回是否移动 |
+| `kit.scrollUntil(direction, { read, match, onScreen, maxScrolls, probe })` | 循环读屏+滚动直到命中或到底 |
 | `kit.screenshot(label)` | 截图到本次运行目录 |
-| `kit.appendJsonl(file, value)` | 逐条落盘 |
-| `kit.readJsonl(file)` | 读回 JSONL |
-| `kit.saveJson` / `readJson` | 读写 JSON |
+| `kit.appendJsonl(file, value)` / `readJsonl(file)` | 逐条落盘 / 读回 JSONL |
+| `kit.saveJson(file, value)` / `readJson(file, fallback)` | 读写 JSON（原子写） |
+| `kit.state.open({ file, defaults })` / `kit.state.jsonl(file)` | 异步状态文件 / JSONL 会话（core，推荐） |
 | `kit.httpJson(url, options)` | 带超时的 JSON 请求 |
+| `kit.pool(items, worker, { concurrency, attempts, retryDelayMs, delayMs, onItemDone })` | 同进程 N 路异步并发池；结果按原下标、失败隔离、取消透传 |
+| `kit.waitUntil(reader, predicate, { timeoutMs, intervalMs, label })` | 轮询直到条件成立；超时 `KIT_TIMEOUT` |
+| `kit.waitStable(reader, { timeoutMs, intervalMs, stableTimes })` | 连续多次读数相同才返回 |
+| `kit.excel.open({ path, headers, widths, sheetIndex })` | Excel 会话：`writeRow` / `writeRows` / `writeCells` / `writeCell` / `cellText` / `cellLink` / `rowFilled` |
+| `kit.excel.read` / `readRows` / `writeCell` | 整表快捷读写（旧 `kit.readExcel` / `readExcelRows` / `writeExcelCell` 保留） |
+| `kit.text.*` | `errText` / `escapeRegExp` / `normalizeText` / `clampText` / `parseCnNumber` / `nameScore` / `pickBest` |
+| `kit.date.*` | `parse` / `format` / `formatDuration` / `isSameOrAfter` / `diffDays` |
+| `kit.csv.log` / `kit.ledger.create` / `kit.notify` | CSV 明细 / 结果核实台账 / 企微通知 |
+| `kit.ai.chat(options)` | OpenAI 兼容 Chat Completions（旧 `kit.aiChat` 保留） |
+| `kit.html.*` | `parse` / `text` / `query` / `nextData`（Node 侧 HTML 解析） |
+| `kit.lock.*` | `withLock(file, fn)` / `acquire` / `isLocked`（跨进程文件锁） |
 | `kit.findImage(file, opts)` / `tapImage` | 模板匹配 |
 | `kit.findOcr(text, opts)` / `tapOcr` | OCR 找字 |
 | `kit.ocr(opts)` | 整屏 OCR |
+
+kit 完整参数、默认值与边界：见 `references/kit-core.md` 和 `references/script-guide.md`；推荐新脚本使用命名空间，旧平铺写法全部兼容。改 kit 后跑 `node tools/test-kit.mjs`（或 `npm run test:kit`）。
 
 ## 视觉兜底
 

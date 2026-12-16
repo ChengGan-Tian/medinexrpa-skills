@@ -1,8 +1,9 @@
-# MedinexRPA kit 参数与边界参考
+# MedinexRPA kit 参数与边界参考（Web）
 
-本文面向脚本开发者和 AI。使用 API 时无需阅读 `src/engine/kit.js` 源码。
+本文面向 Web 脚本开发者和 AI。使用 API 时无需阅读 `src/engine/kit.js` 源码。
 
-统一 Web 定位、等待、元素/页面、抓取、网络监听、Cookie 和对话框见 [kit-web.md](kit-web.md)。
+- Web/Mobile 共用 core 能力（文本、日期、等待、并发池、Excel、状态、台账、CSV、通知、AI 对话）：[kit-core.md](kit-core.md)
+- 统一 Web 定位、等待、元素/页面、抓取、网络监听、Cookie 和对话框：[kit-web.md](kit-web.md)
 
 ## 1. 全局约定
 
@@ -86,18 +87,7 @@ const rows = await kit.step('查询列表', async () => {
 - 超时错误：`code = KIT_TIMEOUT`。
 - 只停止等待，不强制中断底层操作。
 
-### `kit.waitStable(reader, options?)`
-
-反复调用 `reader()`，连续得到相同 JSON 表示后返回最后一次值。
-
-| 参数 | 默认值 | 说明 |
-|---|---:|---|
-| `timeoutMs` | `waitTimeout` | 总等待上限；不保证能中断一个自身永不返回的 reader |
-| `intervalMs` | 200 | 两次读取间隔 |
-| `stableTimes` | 2 | 连续相同次数，最小 1 |
-| `label` | `'页面状态'` | 超时错误名称 |
-
-reader 应选择业务关键字段；如果返回值包含时间戳等持续变化字段，可能永远不稳定。
+> `waitStable` / `waitUntil` / `pool` 属于共享 core，见 [kit-core.md](kit-core.md)。
 
 ## 3. 基础交互
 
@@ -142,6 +132,8 @@ reader 应选择业务关键字段；如果返回值包含时间戳等持续变�
 > 扩展模式（`connectOverCDP`）下 Playwright 的文件传输单文件上限 50MB。检测到这个错误后，`upload` / `handleFileChooser` 会自动改用 CDP `DOM.setFileInputFiles` 直接传文件路径（浏览器与工具需在同一台机器），脚本无需特殊处理。
 >
 > 部分站点（如萌视创作平台）在弹完文件选择框后会立刻把 `<input type="file">` 移出 DOM，甚至从不插入 DOM。kit 会在触发前植入钩子记录 input 引用，因此即使输入框已游离也能设置文件。
+>
+> 还有站点在选完文件后立刻移除/替换 input，此时文件名回读会失败。`upload` 最多等 3 秒后返回空数组，不把这种情况判为上传失败。调用方应等页面上的上传结果，不要用返回值判断是否成功。
 
 ### `kit.type(target, text, options?)`
 
@@ -196,20 +188,7 @@ reader 应选择业务关键字段；如果返回值包含时间戳等持续变�
 - `isListEmpty({emptySelector})`：只判断元素存在且有文本，不额外判断可见性。
 - `readRows({rowSelector, fieldSelectors})`：返回数组；字段值会合并空白并 trim，缺失字段为空字符串。
 
-## 5. 结果核实台账
-
-### `kit.createLedger({onCredit})`
-
-适用于“操作已发出，但结果暂时不确定”的场景。
-
-- `mark(item)`：按 `item.key` 去重后加入待核实队列。
-- `reconcile(isPresent)`：逐项调用 `isPresent(item)`；返回 false 表示已不在原位置/已生效，调用 `onCredit(item)` 补记。返回本次补记数。
-- `resolve(key)`：确认完成后移除。
-- `size`：当前待核实数。
-
-**边界**：台账仅在内存中，进程崩溃会丢失。需要崩溃恢复时，应配合 `openState` 或 `createJsonl` 持久化。`isPresent` 的业务含义完全由调用方定义。
-
-## 6. 通用 HTTP
+## 5. 通用 HTTP
 
 ### `kit.request(options)`
 
@@ -256,52 +235,9 @@ reader 应选择业务关键字段；如果返回值包含时间戳等持续变�
 - `KIT_HTTP_PARSE`：JSON 解析失败
 - `KIT_HTTP_VALIDATION`：validate 返回 false，附 `status` 和 `data`
 
-## 7. 状态与 JSONL
+> `aiChat` 属于共享 core，见 [kit-core.md](kit-core.md)。
 
-### `kit.openState({file, defaults = {}})`
-
-异步打开或创建 JSON 状态文件（需要 `await`）。只存 JSON 可序列化数据；Date、Map、undefined、函数等不要直接作为状态值。
-
-返回对象：
-
-| 成员 | 行为 |
-|---|---|
-| `data` | 当前内存状态 |
-| `get(key, fallback)` | 读取字段 |
-| `set(key, value)` | 修改并原子落盘，返回 value |
-| `update(mutator)` | 修改并落盘；mutator 可原地修改，也可返回新状态对象 |
-| `save()` | 将直接修改过的 data 落盘 |
-| `reload()` | 从文件重新读取并替换内存状态 |
-| `flush()` | 等待当前写入队列结束 |
-
-`set/update/save/reload` 串行执行。写文件采用同目录临时文件 + rename，避免半截 JSON。直接修改 `state.data` 后必须调用 `save()`。
-
-### `kit.createJsonl(file, {append = true})`
-
-- 默认追加；`append:false` 会先清空文件。
-- `append(record)`：一行一个 JSON，多个并发调用按调用顺序写入。
-- `read()`：等待写入完成后读取全部记录；某行损坏会报对应行号。
-- `flush()`：等待当前写入队列。
-
-JSONL 适合事件和明细，不适合需要随机修改的大状态。
-
-## 8. CSV、Excel、下载与通知
-
-### `kit.csvLog(file, header)`
-
-- 创建时**覆盖原文件**，写入 UTF-8 BOM 和 header。
-- `append(cols)` 同步追加一行，自动处理引号、逗号等 CSV 转义。
-- 断点续跑需要保留旧文件时不要再次用同一文件初始化；多实例不要共享固定路径。
-
-### `kit.excel.open({path, loadDep, sheetIndex = 0})`
-
-返回：
-
-- `rows()`：`[{n, values}]`，n 是 Excel 实际行号。
-- `cellText(rowNum, col)`：读取文本，兼容富文本、公式结果等常见单元格值。
-- `writeCell(rowNum, col, value, {retries = 3})`：修改并立即保存整个工作簿；最终失败抛错。
-
-Excel/WPS 占用可能导致写入失败。写入期间不要由其他进程同时修改同一工作簿。
+## 6. 下载
 
 ### `kit.saveDownload(download, options)`
 
@@ -313,15 +249,13 @@ Excel/WPS 占用可能导致写入失败。写入期间不要由其他进程同�
 
 返回保存后的完整路径。`safeFileName(name)` 可单独用于文件名清理。
 
-### `kit.notify(cfg, title, fields)`
+> `notify` / `csvLog` / `excel` / `date` / `pool` / `openState` / `createJsonl` / `createLedger` 等共享能力见 [kit-core.md](kit-core.md)。
 
-企微 Markdown 群机器人辅助通知：
+## 7. Web 侧命名空间别名
 
 ```js
-await kit.notify({ enable: true, url: webhook }, '任务完成', ['完成 10 项']);
+kit.watch.texts(selector, options)      // = kit.watchTexts
+kit.menu.select(options)                // = kit.selectFromMenu
+kit.ai.chat(options)                    // = kit.aiChat
+kit.text.errText / normalizeText / ...  // 文本工具
 ```
-
-- enable 为 false 或 URL 为空时不发送。
-- 网络异常返回 false，不阻断主任务。
-- 通知不能作为业务成功凭证，也不要把密码、Cookie、完整 Webhook key 写入日志。
-- 需要可靠检查 HTTP/业务结果的请求使用 `kit.request()`。

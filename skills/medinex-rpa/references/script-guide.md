@@ -144,7 +144,7 @@ export async function run(ctx) {
 | `instanceId` | 当前实例 ID | 可用于文件名和实例级去重 |
 | `instanceName` | 当前实例名称 | 界面里给实例起的名字；账号类脚本可把它当作账号标识 |
 | `instanceDir` | 当前实例专属目录 | **多实例产物推荐目录** |
-| `kit` | 全部通用能力 | 见 kit-reference.md / kit-web.md |
+| `kit` | 全部通用能力 | 见 kit-core.md / kit-reference.md / kit-web.md（推荐新脚本用命名空间，旧平铺别名兼容） |
 | `loadDep(name)` | 加载内置依赖 | 例如 `await loadDep('exceljs')`，不要假设任意 npm 包都存在 |
 
 `run()` 返回值会保存到运行结果，应返回小型、JSON 可序列化摘要，不要返回 Page、Locator、Response 或超大列表。
@@ -224,9 +224,13 @@ node --check scripts/my_task.js
 通用能力回归：
 
 ```bash
+node tools/test-kit-core.mjs
 node tools/test-kit.mjs
 node tools/test-kit-web.mjs
+# 或一次跑全部：npm run test:kit
 ```
+
+修改 `src/engine/kit/core/` 后还要执行 `npm run sync:kit-core`，并在 Mobile 仓库跑 `node tools/test-kit.mjs`。
 
 业务脚本应提供独立模拟装置或 HAR 回放测试，至少覆盖：
 

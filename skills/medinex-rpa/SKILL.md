@@ -28,7 +28,9 @@ MedinexRPA 浏览器版是一个 Electron + Playwright 的桌面 RPA 应用。
 | 写/改脚本、查参数和上下文 | `references/script-guide.md` |
 | **从 0 写一个新脚本的完整流程（9 步 + 时间预算）** | `references/new-script-playbook.md` |
 | **写脚本前的硬规矩（防止"看起来跑通"）** | `references/verification-first.md` |
-| 查 kit 能力 | `references/kit-reference.md` |
+| **上传 / 自动完成 / 异步列表 / 弹框怎么建模** | `references/component-interaction.md` |
+| 查 kit 公共 core（文本/日期/并发/Excel/状态/HTML/文件锁/通知/AI） | `references/kit-core.md` |
+| 查 Web kit 基础能力（执行控制/表单/弹窗/列表/HTTP/下载） | `references/kit-reference.md` |
 | 查 Web kit（新页面、下载、请求） | `references/kit-web.md` |
 | 确认真实业务副作用边界 | `references/safety.md` |
 | 排查失败、看日志和 trace | `references/debugging.md` |
@@ -101,7 +103,7 @@ MedinexRPA 0.2.40+ 自带 MCP，设置 → AI 接入 里可以生成客户端配
 | 找可操作元素 | `snapshot`（返回 ref） |
 | 操作页面 | `click` / `fill` / `press_key` / `upload_file` |
 | 单步验证 | `evaluate`（页面执行 JS）/ `query`（查元素属性） |
-| 看脚本文档 | `script_guide`（web / kit / script / all） |
+| 看脚本文档 | `script_guide`（core / web / kit / script / all） |
 | 写脚本 | `validate_script` / `write_script` |
 | 跑脚本 | `run_script` / `run_status` / `run_log` / `stop_run` |
 
@@ -251,15 +253,18 @@ err.cancelled === true       用户停止，不是失败
 
 ```bash
 node --check <script>.js
-node tools/test-kit.mjs          # 修改 kit 时
-node tools/test-kit-web.mjs      # 修改 Web kit 时
+node tools/test-kit-core.mjs     # 修改 core / 依赖封装时
+node tools/test-kit.mjs          # 修改 Web kit 时
+node tools/test-kit-web.mjs      # 修改 Web kit 页面能力时
+# 或 npm run test:kit 一次跑完
+# 修改 core 后执行 npm run sync:kit-core，再在 ../medinexrpa-mobile 跑 node tools/test-kit.mjs
 node tools/test-run-lifecycle.mjs     # 修改运行器时
 node tools/test-artifacts-cleanup.mjs # 修改失败现场/产物清理时
 node tools/test-mock-delete.mjs
 node tools/test-mock-delete-by-author.mjs
 ```
 
-业务改动必须跑对应业务回归；通用 kit 改动至少跑两个 kit 套件和受影响的业务回归。
+业务改动必须跑对应业务回归；通用 kit 改动跑 core + Web 套件（必要时加跑 Mobile `tools/test-kit.mjs`）和受影响的业务回归。
 测试失败先读实际错误，不得通过删测试或放宽断言来“修复”。
 
 ## 安全边界

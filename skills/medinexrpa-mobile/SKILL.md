@@ -43,6 +43,8 @@ AI CLI    读取界面、验证 selector、点击、滑动、输入、等待
 |---|---|
 | 产品能力、数据目录、任务模型 | `references/product.md` |
 | device / kit / 选择器 / 视觉 API | `references/script-api.md` |
+| kit core 公共能力（文本/日期/并发/Excel/状态/HTML/文件锁/通知/AI） | `references/kit-core.md` |
+| 脚本开发完整指南与手机端补充 | `references/script-guide.md` |
 | 列表、分页、等待、重试、守卫 | `references/patterns.md` |
 | 模板匹配、OCR、视觉兜底 | `references/vision.md` |
 | 排查失败、日志、已知陷阱 | `references/troubleshooting.md` |
@@ -238,6 +240,15 @@ npm run ai -- ui shot --out shot.png
 ```
 
 不要把“报错最后一行”当成根因；先确认页面和应用，再怀疑选择器。
+
+## 验证
+
+```bash
+node tools/test-kit.mjs      # kit / core 改动回归（无需真机）
+# 或 npm run test:kit
+```
+
+改完脚本先跑 `node --check <script>.js`；涉及真实设备行为时再在测试设备上跑一次脚本验证。测试失败先读实际错误，不得靠删测试或放宽断言“修复”。
 
 ## 部署
 

@@ -39,6 +39,8 @@ skills/
     references/
       product.md          产品能力、架构、数据目录、任务模型
       script-api.md       device / kit / 选择器 / 视觉 API
+      kit-core.md         Web/Mobile 共享 kit core（文本/日期/并发/Excel/状态/HTML/锁/通知/AI）
+      script-guide.md     脚本开发完整指南与手机端补充
       patterns.md         列表、分页、等待、重试、页面守卫
       vision.md           模板匹配、OCR、视觉回执
       troubleshooting.md  排查顺序、日志、已知陷阱
@@ -52,10 +54,15 @@ skills/
     SKILL.md              浏览器版工作规范
     references/
       safety.md           安全与副作用边界
+      verification-first.md 写脚本前硬规矩
+      component-interaction.md 上传/异步列表/弹框建模
       debugging.md        日志与失败现场排查
       script-guide.md     浏览器版脚本结构
-      kit-reference.md    kit API
-      kit-web.md          Web kit API
+      new-script-playbook.md 从 0 写新脚本流程
+      kit-core.md         Web/Mobile 共享 kit core（文本/日期/并发/Excel/状态/HTML/锁/通知/AI）
+      kit-reference.md    Web 专属 kit 基础能力
+      kit-web.md          Web kit 页面/抓取/网络 API
+      mcp.md              Web MCP 工具与脚本流程
     assets/
       script-template.js  可直接复制的脚本骨架
     evals/
@@ -66,6 +73,6 @@ skills/
 ## 说明
 
 - 本仓库只包含技能文档和模板，不包含 MedinexRPA 安装包。
-- 浏览器版 skill 的 `references/` 已包含三份 API 文档，可独立使用。
+- 浏览器版 skill 的 `references/` 已包含 kit-core、kit-reference、kit-web 与脚本指南，可独立使用。
 - 手机版 skill 不包含 `u2.jar`、adb、scrcpy 等第三方组件。
 - 第三方组件的许可证和归属以对应产品仓库为准。

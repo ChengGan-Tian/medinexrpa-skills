@@ -43,7 +43,7 @@ script  写脚本、跑脚本、停脚本
 | 上传 | `upload_file` | `selector` 指向 input，或 `trigger` 先点按钮再抓它创建的 input |
 | 验证 | `evaluate` / `query` | 页面执行函数体 / 按 CSS 查元素属性，用来单步验证 |
 | 截图 | `screenshot` | PNG，可存文件 |
-| 文档 | `script_guide` | web / kit / script / all |
+| 文档 | `script_guide` | core / web / kit / script / all（kit 返回 core + Web 参考） |
 | 脚本 | `list_scripts` / `read_script` | 读现有脚本 |
 | 脚本 | `validate_script` / `write_script` | 先校验再写；默认不覆盖 |
 | 运行 | `run_script` / `run_status` / `run_log` / `stop_run` | 运行与失败现场 |
@@ -64,7 +64,7 @@ script  写脚本、跑脚本、停脚本
 10. run_log / run_status（失败时）
 ```
 
-写脚本时不要凭记忆猜 kit API：先 `script_guide` 或读 `references/kit-reference.md`、`references/kit-web.md`。
+写脚本时不要凭记忆猜 kit API：先 `script_guide`（`topic=kit` 会同时返回 core 与 Web 参考）或读 `references/kit-core.md`、`references/kit-reference.md`、`references/kit-web.md`。
 
 ## 常见错误
 
